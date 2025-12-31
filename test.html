@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Realistic Test Tube</title>
+  <style>
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #2b2b35 0%, #06060a 70%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      font-family: system-ui, sans-serif;
+      color: #eee;
+    }
+    canvas {
+      border-radius: 14px;
+      box-shadow:
+        0 0 45px rgba(0, 0, 0, 0.9),
+        0 0 10px rgba(0, 0, 0, 0.6) inset;
+      background: radial-gradient(circle at 30% 0%, #444a55 0%, #10121a 55%, #05060a 100%);
+    }
+  </style>
+</head>
+<body>
+<canvas id="labCanvas" width="480" height="360"></canvas>
+
+<script>
+  const canvas = document.getElementById('labCanvas');
+  const ctx = canvas.getContext('2d');
+
+  /**
+   * Draw a realistic test tube with glass, liquid, highlights and shadow.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} x - center X
+   * @param {number} y - top Y
+   * @param {number} width - outer width of tube
+   * @param {number} height - tube height
+   * @param {number} fillLevel - 0..1
+   * @param {string} liquidColor - base liquid color (#rrggbb)
+   */
+  function drawRealisticTestTube(ctx, x, y, width, height, fillLevel, liquidColor) {
+    const radius = width / 2;
+    const glassThickness = Math.max(1, width * 0.08);
+    const innerRadius = radius - glassThickness;
+    const topEllipseHeight = radius * 0.45;
+    const bottomY = y + height;
+
+    // ---------------- SHADOW ON TABLE ----------------
+    ctx.save();
+    const shadowY = bottomY + 12;
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    ctx.ellipse(
+      x + radius * 0.1, // slightly shifted for light direction
+      shadowY,
+      radius * 1.45,
+      radius * 0.6,
+      0,
+      0,
+      Math.PI * 2
+    );
+    const shadowGrad = ctx.createRadialGradient(
+      x + radius * 0.1, shadowY, 0,
+      x + radius * 0.1, shadowY, radius * 1.45
+    );
+    shadowGrad.addColorStop(0, "rgba(0,0,0,0.7)");
+    shadowGrad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = shadowGrad;
+    ctx.fill();
+    ctx.restore();
+
+    // ---------------- GLASS BODY ----------------
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Outer tube path
+    ctx.beginPath();
+    ctx.moveTo(radius, 0);
+    ctx.lineTo(radius, height - radius);
+    ctx.quadraticCurveTo(radius, height, 0, height);
+    ctx.quadraticCurveTo(-radius, height, -radius, height - radius);
+    ctx.lineTo(-radius, 0);
+    ctx.ellipse(0, 0, radius, topEllipseHeight, 0, Math.PI, 0, true); // top rim (outer)
+    ctx.closePath();
+
+    // Glass gradient (side)
+    const glassSideGrad = ctx.createLinearGradient(-radius, 0, radius, 0);
+    glassSideGrad.addColorStop(0, "rgba(180, 190, 220, 0.04)");
+    glassSideGrad.addColorStop(0.25, "rgba(255, 255, 255, 0.18)");
+    glassSideGrad.addColorStop(0.5, "rgba(210, 220, 255, 0.05)");
+    glassSideGrad.addColorStop(0.8, "rgba(10, 15, 35, 0.32)");
+    glassSideGrad.addColorStop(1, "rgba(0, 0, 0, 0.6)");
+
+    ctx.fillStyle = glassSideGrad;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.62)";
+    ctx.lineWidth = 1.4;
+    ctx.fill();
+    ctx.stroke();
+
+    // ---------------- INNER CAVITY CLIP (for liquid + inside shading) ----------------
+    ctx.save();
+    ctx.beginPath();
+    // sides of inner cavity
+    ctx.moveTo(innerRadius, glassThickness * 0.6);
+    ctx.lineTo(innerRadius, height - innerRadius * 0.85);
+    ctx.quadraticCurveTo(innerRadius, height - glassThickness * 0.8, 0, height - glassThickness * 0.3);
+    ctx.quadraticCurveTo(-innerRadius, height - glassThickness * 0.8, -innerRadius, height - innerRadius * 0.85);
+    ctx.lineTo(-innerRadius, glassThickness * 0.6);
+    ctx.ellipse(0, glassThickness * 0.6, innerRadius, topEllipseHeight * 0.72, 0, Math.PI, 0, true);
+    ctx.closePath();
+    ctx.clip();
+
+    // ---------------- LIQUID ----------------
+    const usableHeight = height - glassThickness * 2.5;
+    const liquidBottom = height - glassThickness * 0.9;
+    const liquidTop = glassThickness * 0.6 + (1 - fillLevel) * usableHeight;
+
+    // Body of liquid
+    const liquidGrad = ctx.createLinearGradient(0, liquidTop, 0, liquidBottom);
+    liquidGrad.addColorStop(0, lightenColor(liquidColor, 45));
+    liquidGrad.addColorStop(0.3, liquidColor);
+    liquidGrad.addColorStop(1, darkenColor(liquidColor, 35));
+
+    ctx.beginPath();
+    ctx.moveTo(-innerRadius, liquidTop);
+    ctx.lineTo(-innerRadius, liquidBottom);
+    ctx.quadraticCurveTo(-innerRadius, liquidBottom + 6, 0, liquidBottom + 2);
+    ctx.quadraticCurveTo(innerRadius, liquidBottom + 6, innerRadius, liquidBottom);
+    ctx.lineTo(innerRadius, liquidTop);
+
+    // top ellipse of liquid
+    const liquidEllipseH = topEllipseHeight * 0.63;
+    ctx.ellipse(0, liquidTop, innerRadius, liquidEllipseH, 0, 0, Math.PI, true);
+    ctx.closePath();
+    ctx.fillStyle = liquidGrad;
+    ctx.fill();
+
+    // Internal vertical darkening near far wall (gives depth)
+    const depthGrad = ctx.createLinearGradient(-innerRadius, 0, innerRadius, 0);
+    depthGrad.addColorStop(0, "rgba(0,0,0,0.55)");
+    depthGrad.addColorStop(0.45, "rgba(0,0,0,0.0)");
+    depthGrad.addColorStop(1, "rgba(0,0,0,0.3)");
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = depthGrad;
+    ctx.fillRect(-innerRadius, liquidTop, innerRadius * 2, liquidBottom - liquidTop + 8);
+    ctx.globalAlpha = 1;
+
+    // Highlight on liquid surface
+    ctx.beginPath();
+    ctx.ellipse(0, liquidTop - 1, innerRadius * 0.7, liquidEllipseH * 0.55, 0, 0, Math.PI * 2);
+    const surfaceGrad = ctx.createRadialGradient(0, liquidTop - 3, 0, 0, liquidTop - 3, innerRadius * 0.9);
+    surfaceGrad.addColorStop(0, "rgba(255,255,255,0.5)");
+    surfaceGrad.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = surfaceGrad;
+    ctx.fill();
+
+    // Bubbles
+    const bubbleAreaTop = liquidTop + (liquidBottom - liquidTop) * 0.2;
+    const bubbleAreaBottom = liquidBottom - 15;
+    drawBubble(ctx, -innerRadius * 0.4, bubbleAreaBottom, 4);
+    drawBubble(ctx, innerRadius * 0.2, bubbleAreaBottom - 22, 5);
+    drawBubble(ctx, -innerRadius * 0.1, bubbleAreaTop, 3);
+    drawBubble(ctx, innerRadius * 0.5, bubbleAreaTop + 16, 2.5);
+
+    ctx.restore(); // end inner cavity clip
+
+    // ---------------- INNER WALL RIM & GLASS HIGHLIGHTS ----------------
+
+    // Inner rim line at top opening (dark edge)
+    ctx.beginPath();
+    ctx.ellipse(0, glassThickness * 0.6, innerRadius, topEllipseHeight * 0.72, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(0,0,0,0.55)";
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+
+    // Outer top rim bright edge
+    ctx.beginPath();
+    ctx.ellipse(0, 0, radius, topEllipseHeight, 0, 0, Math.PI * 2);
+    const rimGrad = ctx.createLinearGradient(-radius, 0, radius, 0);
+    rimGrad.addColorStop(0, "rgba(255,255,255,0.1)");
+    rimGrad.addColorStop(0.4, "rgba(255,255,255,0.8)");
+    rimGrad.addColorStop(1, "rgba(160,160,190,0.1)");
+    ctx.strokeStyle = rimGrad;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Long vertical highlight (nearest edge, light coming from top-left)
+    ctx.beginPath();
+    ctx.moveTo(-radius * 0.45, topEllipseHeight * 0.2);
+    ctx.quadraticCurveTo(-radius * 0.65, height * 0.35, -radius * 0.3, height * 0.8);
+    ctx.strokeStyle = "rgba(255,255,255,0.55)";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Softer secondary highlight
+    ctx.beginPath();
+    ctx.moveTo(-radius * 0.18, topEllipseHeight * 0.6);
+    ctx.quadraticCurveTo(-radius * 0.2, height * 0.5, -radius * 0.05, height * 0.88);
+    ctx.strokeStyle = "rgba(255,255,255,0.22)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Subtle dark line on far edge of glass
+    ctx.beginPath();
+    ctx.moveTo(radius * 0.65, topEllipseHeight * 0.3);
+    ctx.quadraticCurveTo(radius * 0.9, height * 0.4, radius * 0.4, height * 0.85);
+    ctx.strokeStyle = "rgba(0,0,0,0.5)";
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+
+    // Ambient occlusion near bottom inside glass (dark band)
+    const aoGrad = ctx.createLinearGradient(0, height - radius * 0.9, 0, height + radius * 0.2);
+    aoGrad.addColorStop(0, "rgba(0,0,0,0.45)");
+    aoGrad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = aoGrad;
+    ctx.fillRect(-innerRadius, height - radius * 0.9, innerRadius * 2, radius * 1.2);
+
+    ctx.restore();
+  }
+
+  // --------- Helper: shadeColor (hex) ---------
+  function shadeColor(color, percent) {
+    if (!color || color[0] !== '#') return color;
+    let num = parseInt(color.slice(1), 16);
+    let r = (num >> 16) & 0xff;
+    let g = (num >> 8) & 0xff;
+    let b = num & 0xff;
+
+    r = Math.round(r + (255 * percent) / 100);
+    g = Math.round(g + (255 * percent) / 100);
+    b = Math.round(b + (255 * percent) / 100);
+
+    r = Math.max(0, Math.min(255, r));
+    g = Math.max(0, Math.min(255, g));
+    b = Math.max(0, Math.min(255, b));
+
+    const newColor = (r << 16) | (g << 8) | b;
+    return "#" + newColor.toString(16).padStart(6, "0");
+  }
+
+  function lightenColor(c, p) { return shadeColor(c, p); }
+  function darkenColor(c, p) { return shadeColor(c, -p); }
+
+  // --------- Helper: bubble ---------
+  function drawBubble(ctx, x, y, r) {
+    ctx.save();
+    // outer subtle ring
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, "rgba(255,255,255,0.8)");
+    grad.addColorStop(0.4, "rgba(255,255,255,0.3)");
+    grad.addColorStop(1, "rgba(255,255,255,0.0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // bright tiny specular highlight
+    ctx.beginPath();
+    ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.35, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // --------- Scene render ---------
+  function renderScene() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // tabletop gradient (soft horizon)
+    const bgGrad = ctx.createLinearGradient(0, canvas.height * 0.45, 0, canvas.height);
+    bgGrad.addColorStop(0, "rgba(10, 12, 18, 0.0)");
+    bgGrad.addColorStop(0.15, "rgba(15, 17, 25, 0.7)");
+    bgGrad.addColorStop(1, "rgba(5, 5, 7, 1)");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, canvas.height * 0.45, canvas.width, canvas.height * 0.55);
+
+    // One main tube (cyan liquid)
+    drawRealisticTestTube(ctx, 240, 40, 80, 250, 0.65, "#2bc4ff");
+
+    // (Optional) second thinner tube (warm liquid) – uncomment if you want more
+     drawRealisticTestTube(ctx, 155, 60, 55, 230, 0.45, "#ff7b45");
+     drawRealisticTestTube(ctx, 325, 70, 25, 120, 0.85, "#a5ff6f");
+  }
+
+  renderScene();
+</script>
+</body>
+</html>

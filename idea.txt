@@ -1,0 +1,94 @@
+GAME THEME
+The game is set in a fun science laboratory. Colored chemical droplets fall from the top of the screen. The player controls beakers at the bottom and must collect matching colored chemicals in the correct beaker. When a beaker collects enough of the same liquid, a chemical reaction happens and the beaker empties. A moving lab hazard bar at the bottom destroys unprotected falling droplets. The goal is to score as much as possible across increasingly fast levels without overflowing or causing too many lab incidents.
+
+CORE GAME IDEA
+Automatically falling colored droplets
+Player moves beakers left and right at the bottom
+Match droplets into same-color beakers
+3–5 matching droplets cause a reaction and empty that beaker
+Hazard bar near the bottom destroys droplets not caught by a beaker
+Too many destroyed droplets or an overflow ends the game
+Game speed increases with level progression
+
+PLAYER CONTROLS
+Move beakers horizontally using drag / swipe
+Each beaker sits on a sliding tray
+Only beakers are movable — droplets fall automatically
+Swipe down on a falling droplet to “hard-drop” it (fast fall)
+
+OBJECTS
+Falling colored droplets (multiple colors introduced progressively)
+Beakers/test tubes (one per color at bottom, number increases with level)
+Hazard bar that moves horizontally just above beakers
+
+COLLECTION RULE
+A droplet landing inside a beaker is always safe
+Droplet color must match the beaker’s assigned color
+Matching 3–5 droplets of same color triggers reaction and empties beaker
+
+WRONG COLOR RULE
+Wrong colored droplet in a beaker causes contamination
+Contamination fills the beaker faster
+If any beaker reaches overflow capacity → GAME OVER
+
+HAZARD BAR RULE
+Hazard bar moves side to side automatically above the beakers
+A droplet that reaches the bottom WITHOUT a beaker under it is exposed to the hazard
+If hazard is at that spot → droplet destroyed → lab incident +1
+If hazard is not there → treat as spill or minor penalty (optional design choice)
+Too many lab incidents → GAME OVER
+
+HARD DROP RULE
+Player can swipe down on a falling droplet to drop it instantly
+Hard drop allows player to place droplet before hazard reaches that column
+Hard drop is a deliberate tactical action, not required but rewarding
+
+LEVEL PROGRESSION
+Level 1 begins slow with 2 colors and 2 beakers
+Every few reactions or score threshold → next level
+Higher levels increase:
+– falling speed
+– number of colors
+– hazard movement speed
+– number of beakers
+– droplet spawn frequency
+
+SCORING
++10 points for successful collection
++30 to +50 bonus for beaker reaction/clear
+Combo bonus for clearing multiple beakers in short time
+Penalty or zero points for destroyed spills depending on tuning
+
+GAME OVER CONDITIONS
+Any beaker overflows
+Lab incidents exceed allowed limit (e.g., 5 strikes)
+Optional timer or survival mode may also end round
+
+VISUAL FEEDBACK
+Successful catch → small “bloop” and liquid splash animation
+Reaction → foam, bubbles, smoke, beaker empties
+Overflow warning → flashing red outline and alarm sound
+Hazard destroy → spark/explosion effect and “Lab Incident +1” text
+
+TUTORIAL EXPLANATION (simple)
+“Move beakers left and right to catch same-color drops.”
+“Fill a beaker with 3–5 matching drops to cause a reaction and empty it.”
+“Swipe down to drop faster.”
+“Avoid the hazard bar. Unprotected drops destroyed cause lab incidents.”
+“Overflow or too many incidents ends the game.”
+
+OPTIONAL POWER UPS (future)
+Wildcard chemical that matches any color
+Bomb droplet that clears contamination
+Slow-motion chemical
+Double-score reaction booster
+
+OVERALL GAME LOOP
+Spawn droplet
+Apply gravity
+Allow player movement of beakers
+Check for hard drop
+When droplet reaches bottom → resolve outcome
+Update score and incident meters
+Adjust difficulty over time
+Repeat until failure condition
